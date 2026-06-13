@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Eco Nativo Pro AI</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0a0a0a">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        :root {
+            --bg-idle: #0f172a;
+            --color-driver: #fbbf24; /* Ámbar Conductor */
+            --color-client: #38bdf8; /* Azul Cliente */
+            --color-muted: #475569; /* Gris Reposo */
+            --card: #1e293b;
+        }
+
+        * { box-sizing: border-box; font-family: 'Inter', -apple-system, sans-serif; }
+        
+        body { 
+            background-color: var(--bg-idle); color: white; margin: 0; 
+            display: flex; flex-direction: column; height: 100vh; 
+            overflow: hidden; transition: background 0.5s ease;
+        }
+
+        /* Estándar de Área Segura para móviles modernos */
+        header { 
+            padding: calc(15px + env(safe-area-inset-top)) 20px 15px; 
+            background: rgba(0,0,0,0.3); display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .medbasha-sign { font-size: 8px; letter-spacing: 2px; opacity: 0.3; font-weight: bold; }
+
+        /* Área Central - Texto Gigante */
+        .display-area {
+            flex: 1; display: flex; flex-direction: column; justify-content: center; 
+            padding: 30px; text-align: center;
+        }
+        #main-display {
+            font-size: 52px; font-weight: 900; line-height: 1.1; 
+            transition: color 0.3s ease, transform 0.3s ease;
+        }
+        #sub-display { font-size: 18px; color: #94a3b8; margin-top: 25px; opacity: 0.8; }
+
+        /* Frases Rápidas */
+        .quick-actions {
+            display: flex; gap: 10px; overflow-x: auto; padding: 10px 20px;
+            -webkit-overflow-scrolling: touch; scrollbar-width: none;
+        }
+        .q-btn {
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+            color: white; padding: 12px 20px; border-radius: 12px; white-space: nowrap; font-size: 14px;
+        }
+
+        /* Panel de Control Inferior */
+        .control-panel {
+            background: var(--card);
+            padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+            border-radius: 30px 30px 0 0;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.4);
+        }
+
+        .lang-selector { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+        .l-flag { 
+            font-size: 28px; background: none; border: 2px solid transparent; 
+            cursor: pointer; filter: grayscale(1); transition: 0.3s;
+        }
+        .l-flag.active { filter: grayscale(0); transform: scale(1.2); border-bottom: 2px solid var(--color-client); }
+
+        .action-btn {
+            width: 100%; padding: 20px; border-radius: 18px; border: none;
+            font-size: 18px; font-weight: 800; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 12px;
+            transition: all 0.3s;
+        }
+
+        /* Estados de Color del Botón */
+        .btn-idle { background: #334155; color: #94a3b8; }
+        .btn-active { background: #ef4444; color: white; animation: pulse 2s infinite; }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+
+        /* Colores de Estado de la Interfaz */
+        .state-driver { color: var(--color-driver) !important; }
+        .state-client { color: var(--color-client) !important; }
+        .state-muted { color: var(--color-muted) !important; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="font-weight: 900; font-size: 12px;">ECO NATIVO <span style="color:var(--color-client)">PRO</span></div>
+        <div class="medbasha-sign">MEDBASHA</div>
+    </header>
+
+    <div class="display-area">
+        <div id="main-display" class="state-muted">IA EN REPOSO</div>
+        <div id="sub-display">Micrófono desactivado por seguridad</div>
+    </div>
+
+    <div class="quick-actions">
+        <button class="q-btn" onclick="forcePhrase('¿Cuál es su destino?')">📍 Destino</button>
+        <button class="q-btn" onclick="forcePhrase('El precio es el del taxímetro')">🚖 Precio</button>
+        <button class="q-btn" onclick="forcePhrase('¿Le cierro la ventana?')">🪟 Ventana</button>
+        <button class="q-btn" onclick="forcePhrase('¿Desea pagar con tarjeta?')">💳 Tarjeta</button>
+    </div>
+
+    <div class="control-panel">
+        <div class="lang-selector">
+            <button class="l-flag active" onclick="setLang('en', this)">🇺🇸</button>
+            <button class="l-flag" onclick="setLang('fr', this)">🇫🇷</button>
+            <button class="l-flag" onclick="setLang('de', this)">🇩🇪</button>
+            <button class="l-flag" onclick="setLang('it', this)">🇮🇹</button>
+        </div>
+
+        <button id="master-btn" class="action-btn btn-idle" onclick="toggleSystem()">
+            🎤 INICIAR MODO INTELIGENTE
+        </button>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let turn = 'driver'; // driver | client
+        let targetLang = 'en';
+        
+        const rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        rec.continuous = false;
+        rec.interimResults = false;
+
+        function setLang(l, el) {
+            targetLang = l;
+            document.querySelectorAll('.l-flag').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function toggleSystem() {
+            isRunning = !isRunning;
+            const btn = document.getElementById('master-btn');
+            
+            if(isRunning) {
+                btn.innerText = "🛑 DETENER ASISTENTE";
+                btn.className = "action-btn btn-active";
+                turn = 'driver';
+                startCycle();
+            } else {
+                btn.innerText = "🎤 INICIAR MODO INTELIGENTE";
+                btn.className = "action-btn btn-idle";
+                stopSystem();
+            }
+        }
+
+        function stopSystem() {
+            isRunning = false;
+            rec.stop();
+            window.speechSynthesis.cancel();
+            updateUI("IA EN REPOSO", "Micrófono desactivado por seguridad", "state-muted");
+        }
+
+        async function startCycle() {
+            if(!isRunning) return;
+
+            const isDriver = turn === 'driver';
+            rec.lang = isDriver ? 'es-ES' : getFullCode(targetLang);
+            
+            updateUI(
+                isDriver ? "CONDUCTOR..." : "CLIENTE...", 
+                isDriver ? "Hable ahora" : "Waiting for passenger...",
+                isDriver ? "state-driver" : "state-client"
+            );
+
+            try { rec.start(); } catch(e) {}
+        }
+
+        rec.onresult = async (event) => {
+            const result = event.results[0][0];
+            const text = result.transcript;
+
+            // Validación de Inteligencia (evitar ruidos raros)
+            if (result.confidence < 0.45) {
+                handleLowConfidence();
+                return;
+            }
+
+            const from = turn === 'driver' ? 'es' : targetLang;
+            const to = turn === 'driver' ? targetLang : 'es';
+            
+            const translated = await translateIA(text, from, to);
+            
+            updateUI(translated, text, turn === 'driver' ? "state-client" : "state-driver");
+
+            speak(translated, turn === 'driver' ? getFullCode(targetLang) : 'es-ES', () => {
+                if(isRunning) {
+                    turn = (turn === 'driver') ? 'client' : 'driver';
+                    setTimeout(startCycle, 1000);
+                }
+            });
+        };
+
+        rec.onerror = () => isRunning && setTimeout(startCycle, 500);
+
+        async function translateIA(text, from, to) {
+            try {
+                const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`);
+                const d = await r.json();
+                return d.responseData.translatedText;
+            } catch { return "Error de conexión"; }
+        }
+
+        function speak(text, lang, onEnd) {
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = lang; u.rate = 0.9;
+            u.onend = onEnd;
+            window.speechSynthesis.speak(u);
+        }
+
+        function forcePhrase(txt) {
+            if(!isRunning) toggleSystem();
+            window.speechSynthesis.cancel();
+            translateIA(txt, 'es', targetLang).then(res => {
+                updateUI(res, txt, "state-client");
+                speak(res, getFullCode(targetLang), () => {
+                    turn = 'client';
+                    startCycle();
+                });
+            });
+        }
+
+        function handleLowConfidence() {
+            const msg = turn === 'driver' ? "¿Puede repetir?" : "Can you repeat, please?";
+            updateUI(msg, "Ruido detectado", "state-muted");
+            speak(msg, turn === 'driver' ? 'es-ES' : getFullCode(targetLang), () => startCycle());
+        }
+
+        function updateUI(main, sub, cls) {
+            const m = document.getElementById('main-display');
+            m.innerText = main;
+            m.className = cls;
+            document.getElementById('sub-display').innerText = sub;
+        }
+
+        function getFullCode(l) {
+            return { 'en': 'en-US', 'fr': 'fr-FR', 'de': 'de-DE', 'it': 'it-IT' }[l];
+        }
+
+        // Service Worker Register
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>
